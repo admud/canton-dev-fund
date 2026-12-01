@@ -138,20 +138,18 @@ jobs:
         if: always()
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SCORE: ${{ steps.analysis.outputs.score }}
+          MAX_SCORE: ${{ steps.analysis.outputs.max_score }}
+          PERCENTAGE: ${{ steps.analysis.outputs.percentage }}
+          RISK: ${{ steps.analysis.outputs.risk }}
+          NO_PROPOSAL: ${{ steps.analysis.outputs.no_proposal }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          FINDINGS: ${{ steps.analysis.outputs.findings }}
+          INFO: ${{ steps.analysis.outputs.info }}
         run: |
-          SCORE="${{ steps.analysis.outputs.score }}"
-          MAX_SCORE="${{ steps.analysis.outputs.max_score }}"
-          PERCENTAGE="${{ steps.analysis.outputs.percentage }}"
-          RISK="${{ steps.analysis.outputs.risk }}"
-          NO_PROPOSAL="${{ steps.analysis.outputs.no_proposal }}"
-          PR_NUMBER="${{ github.event.pull_request.number }}"
-          PR_TITLE=$(echo '${{ github.event.pull_request.title }}' | sed 's/"/\\"/g')
-          PR_URL="${{ github.event.pull_request.html_url }}"
-          PR_AUTHOR="${{ github.event.pull_request.user.login }}"
-
-          FINDINGS="${{ steps.analysis.outputs.findings }}"
-          INFO="${{ steps.analysis.outputs.info }}"
-
           if [ "$NO_PROPOSAL" = "true" ]; then
             SCORE_LINE="AI Score: No proposal file found in PR"
           elif [ -z "$FINDINGS" ]; then
@@ -160,24 +158,21 @@ jobs:
             SCORE_LINE="AI Risk Level: ${RISK} | Score: ${SCORE}/${MAX_SCORE} (${PERCENTAGE}%)"
           fi
 
-          MSG="Dev Fund AI Analysis (Ready for Vote) — PR #${PR_NUMBER}\n\nProposal: ${PR_TITLE}\nSubmitter: @${PR_AUTHOR}\nLink: ${PR_URL}\n\n${SCORE_LINE}"
-
+          MSG=$(printf 'Dev Fund AI Analysis (Ready for Vote) — PR #%s\n\nProposal: %s\nSubmitter: @%s\nLink: %s\n\n%s' \
+            "$PR_NUMBER" "$PR_TITLE" "$PR_AUTHOR" "$PR_URL" "$SCORE_LINE")
           if [ -n "$FINDINGS" ]; then
-            MSG="${MSG}\n\n${FINDINGS}"
+            MSG+=$'\n\n'"$FINDINGS"
           fi
-
           if [ -n "$INFO" ]; then
-            MSG="${MSG}\n${INFO}"
+            MSG+=$'\n'"$INFO"
           fi
-
-          MSG="${MSG}\nAuto-generated. Pattern matching only."
-
-          PAYLOAD='{"text":"'"$MSG"'","unfurl_links":false}'
+          MSG+=$'\nAuto-generated. Pattern matching only.'
+          PAYLOAD=$(jq -nc --arg text "$MSG" '{text: $text, unfurl_links: false}')
 
           if [ -n "$SLACK_WEBHOOK_URL" ]; then
             curl -s -X POST -H 'Content-type: application/json' \
               --data "$PAYLOAD" \
               "$SLACK_WEBHOOK_URL"
           else
-            printf '%b' "$MSG"
+            printf '%s\n' "$MSG"
           fi
