@@ -17,7 +17,7 @@ jobs:
     steps:
       - name: Check for Champion field
         id: champion-check
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           script: |
             const pr = context.payload.pull_request;
@@ -103,7 +103,9 @@ jobs:
 
       - name: Comment and close if no champion
         if: steps.champion-check.outputs.has_champion == 'false'
-        uses: actions/github-script@v7
+        env:
+          CHAMPION_REASON: ${{ steps.champion-check.outputs.reason }}
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           script: |
             const comments = await github.rest.issues.listComments({
@@ -117,7 +119,7 @@ jobs:
             );
             if (alreadyCommented) return;
 
-            const reason = '${{ steps.champion-check.outputs.reason }}';
+            const reason = process.env.CHAMPION_REASON;
             const CIP_LINK = '[CIP-0100](https://github.com/canton-foundation/cips/blob/main/cip-0100/cip-0100.md)';
             const FOOTER = `If you need help finding a champion, reach out to SIGs (https://github.com/canton-foundation/canton-dev-fund/blob/main/sig-directory.md).\n\nThis PR is being closed automatically. You are welcome to reopen it once a champion is confirmed.`;
 
@@ -153,7 +155,9 @@ jobs:
 
       - name: Confirm valid champion
         if: steps.champion-check.outputs.has_champion == 'true'
-        uses: actions/github-script@v7
+        env:
+          CHAMPION: ${{ steps.champion-check.outputs.champion_value }}
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           script: |
             const comments = await github.rest.issues.listComments({
@@ -167,7 +171,7 @@ jobs:
             );
             if (alreadyCommented) return;
 
-            const champion = `${{ steps.champion-check.outputs.champion_value }}`;
+            const champion = process.env.CHAMPION;
             await github.rest.issues.createComment({
               owner: context.repo.owner,
               repo: context.repo.repo,
